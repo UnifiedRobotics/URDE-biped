@@ -86,10 +86,10 @@ spawn=sim_utils.UsdFileCfg(
     actuators={
         "wheels": ImplicitActuatorCfg(
             joint_names_expr=[".*"],
-            effort_limit_sim=8.0,
+            effort_limit_sim=20.0,
             velocity_limit_sim=30.0,
-            stiffness=40.0,
-            damping=1.5,
+            stiffness=20.0,
+            damping=2.0,
         ),
     }
 )

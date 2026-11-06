@@ -105,14 +105,17 @@ class CommandsCfg:
 
     base_velocity = mdp.UniformVelocityCommandCfg(
         asset_name="robot",
-        resampling_time_range=(10.0, 10.0),
+        resampling_time_range=(4.0, 10.0),
         rel_standing_envs=0.02,
         rel_heading_envs=1.0,
         heading_command=True,
         heading_control_stiffness=0.5,
         debug_vis=True,
         ranges=mdp.UniformVelocityCommandCfg.Ranges(
-            lin_vel_x=(-1.0, 1.0), lin_vel_y=(-1.0, 1.0), ang_vel_z=(-1.0, 1.0), heading=(-math.pi, math.pi)
+            lin_vel_x=(-1.0, 1.0), 
+            lin_vel_y=(-1.0, 1.0), 
+            ang_vel_z=(-1.0, 1.0), 
+            heading=(-math.pi, math.pi)
         ),
     )
 
@@ -127,6 +130,7 @@ class ObservationsCfg:
         """Observations for policy group."""
 
         # observation terms (order preserved)
+        base_height = ObsTerm(func=mdp.base_pos_z, noise=Unoise(n_min=-0.05, n_max=0.05))
         base_lin_vel = ObsTerm(func=mdp.base_lin_vel, noise=Unoise(n_min=-0.1, n_max=0.1))
         base_ang_vel = ObsTerm(func=mdp.base_ang_vel, noise=Unoise(n_min=-0.2, n_max=0.2))
         projected_gravity = ObsTerm(
@@ -254,26 +258,42 @@ class RewardsCfg:
         func=mdp.track_lin_vel_xy_exp, weight=1.0, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
     )
     track_ang_vel_z_exp = RewTerm(
-        func=mdp.track_ang_vel_z_exp, weight=0.5, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
+        func=mdp.track_ang_vel_z_exp, weight=1.0, params={"command_name": "base_velocity", "std": math.sqrt(0.25)}
     )
-    # -- penalties
-    lin_vel_z_l2 = RewTerm(func=mdp.lin_vel_z_l2, weight=-0.5)
-    ang_vel_xy_l2 = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.05)
-    dof_torques_l2 = RewTerm(func=mdp.joint_torques_l2, weight=-1.0e-6)
-    dof_acc_l2 = RewTerm(func=mdp.joint_acc_l2, weight=-1e-7)
-    action_rate_l2 = RewTerm(func=mdp.action_rate_l2, weight=-0.001)
+
+    # -- gait / posture
     feet_air_time = RewTerm(
         func=mdp.feet_air_time,
-        weight=0.6,
+        weight=0.5,
         params={
             "sensor_names": ["contact_left_foot", "contact_right_foot"],
             "command_name": "base_velocity",
-            "threshold": 0.5,
+            "threshold": 0.4,
         },
     )
-    # -- optional penalties
-    flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=0.005)
+    feet_clearance = RewTerm(
+        func=mdp.foot_clearance_reward,
+        weight=0.25,
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=".*_foot"),
+            "target_height": 0.20,
+            "std": 0.05,
+            "tanh_mult": 2.0,
+        },
+    )
+    flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-0.005)
+    lin_vel_z_l2 = RewTerm(func=mdp.lin_vel_z_l2, weight=-0.5)
+    ang_vel_xy_l2 = RewTerm(func=mdp.ang_vel_xy_l2, weight=-0.05)
+
+    # -- penalties
+    dof_torques_l2 = RewTerm(func=mdp.joint_torques_l2, weight=-1.0e-6)
+    dof_acc_l2 = RewTerm(func=mdp.joint_acc_l2, weight=-1e-7)
+    action_rate_l2 = RewTerm(func=mdp.action_rate_l2, weight=-0.001)
     # dof_pos_limits = RewTerm(func=mdp.joint_pos_limits, weight=0.0)
+
+    # -- termination penalty
+    termination = RewTerm(func=mdp.is_terminated, weight=-50.0)
+
 
 
 ##
@@ -328,3 +348,48 @@ class UrdeBipedEnvCfg_PLAY(UrdeBipedEnvCfg):
 
         # run indefinitely during play: disable the time-out termination
         self.terminations.time_out = None
+
+@configclass
+class Oct2PolicyCfg(ObsGroup):
+    """The 37-dim observation of the 2026-10-02 runs: base height first, then the current terms.
+
+    Term order is the input order of the network, so this can't subclass ``PolicyCfg`` (a subclass appends
+    its terms after the parent's). There is no noise because this group is only used for play.
+    """
+
+    base_height = ObsTerm(func=mdp.base_pos_z)
+    base_lin_vel = ObsTerm(func=mdp.base_lin_vel)
+    base_ang_vel = ObsTerm(func=mdp.base_ang_vel)
+    projected_gravity = ObsTerm(func=mdp.projected_gravity)
+    velocity_commands = ObsTerm(func=mdp.generated_commands, params={"command_name": "base_velocity"})
+    joint_pos = ObsTerm(func=mdp.joint_pos_rel)
+    joint_vel = ObsTerm(func=mdp.joint_vel_rel)
+    actions = ObsTerm(func=mdp.last_action)
+
+    def __post_init__(self) -> None:
+        self.enable_corruption = False
+        self.concatenate_terms = True
+
+
+@configclass
+class UrdeBipedEnvCfg_PLAY_OCT2(UrdeBipedEnvCfg_PLAY):
+    """Play the 2026-10-02 checkpoints, using the settings saved in that run's ``params/env.yaml``.
+
+    That run's robot (``urde_biped.usd``) no longer exists, so this runs on the current USD.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.observations.policy = Oct2PolicyCfg()
+        self.actions.joint_position.scale = 50.0
+        self.scene.robot.actuators["wheels"].stiffness = 1.0
+        self.scene.robot.actuators["wheels"].damping = 10.0
+
+        # that run only commanded lateral velocity, without heading control
+        self.commands.base_velocity.heading_command = False
+        self.commands.base_velocity.heading_control_stiffness = 1.0
+        self.commands.base_velocity.ranges.lin_vel_x = (0.0, 0.0)
+        self.commands.base_velocity.ranges.ang_vel_z = (0.0, 0.0)
+        self.commands.base_velocity.ranges.heading = None
+
+        self.terminations.base_too_low.params["minimum_height"] = 0.4

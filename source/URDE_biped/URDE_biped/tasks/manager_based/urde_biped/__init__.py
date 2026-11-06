@@ -31,3 +31,13 @@ gym.register(
         "skrl_cfg_entry_point": f"{agents.__name__}:skrl_ppo_cfg.yaml",
     },
 )
+
+gym.register(
+    id="URDE-Biped-Play-Oct2",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.urde_biped_env_cfg:UrdeBipedEnvCfg_PLAY_OCT2",
+        "skrl_cfg_entry_point": f"{agents.__name__}:skrl_ppo_oct2_cfg.yaml",
+    },
+)

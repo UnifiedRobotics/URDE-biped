@@ -52,7 +52,7 @@ URDE_BIPED_CFG = ArticulationCfg(
 # Where is the USD file for this robot?
 spawn=sim_utils.UsdFileCfg(
     func=spawn_from_usd_nested_contacts,
-    usd_path=str(_ASSETS_DIR / "bipedal_robot.usd"),
+    usd_path=str(_ASSETS_DIR / "bipedal_3dof.usd"),
         activate_contact_sensors=True,
         rigid_props=sim_utils.RigidBodyPropertiesCfg(
             rigid_body_enabled=True,
@@ -68,23 +68,14 @@ spawn=sim_utils.UsdFileCfg(
     ),
 # What is its initial position of the robot, and its joints?
     init_state=ArticulationCfg.InitialStateCfg(
-        # body_link origin sits 0.64 m above the foot soles with straight legs
-        pos=(0.0, 0.0, 0.66),
-        joint_pos={
-            "left_hip_joint": 0.0,
-            "left_thigh_joint": 0.0,
-            "left_knee_joint": 0.0,
-            "left_ankle_joint": 0.0,
-
-            "right_hip_joint": 0.0,
-            "right_thigh_joint": 0.0,
-            "right_knee_joint": 0.0,
-            "right_ankle_joint": 0.0,
-        },
+        # hips_y (the root) sits 0.786 m above the foot soles with straight legs
+        pos=(0.0, 0.0, 0.80),
+        # every joint starts at 0.0, whatever joints the USD has
+        joint_pos={".*": 0.0},
     ),
 # What parts of the robot move, and how stiff / damped are they?
     actuators={
-        "wheels": ImplicitActuatorCfg(
+        "joints": ImplicitActuatorCfg(
             joint_names_expr=[".*"],
             effort_limit_sim=20.0,
             velocity_limit_sim=30.0,

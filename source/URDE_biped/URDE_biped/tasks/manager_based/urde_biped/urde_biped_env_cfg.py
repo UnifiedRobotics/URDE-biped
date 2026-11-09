@@ -42,12 +42,12 @@ from .articulation_cfg import URDE_BIPED_CFG  # isort:skip
 
 
 # Root rigid body of the robot. The links are nested in the USD
-# (body_link/left_hip/left_thigh/left_shin/left_foot) rather than flat like H1/G1, and the contact
+# (hips_y/left_hip_z/left_hip_x/left_thigh/left_shin/left_foot) rather than flat like H1/G1, and the contact
 # sensor rebuilds its body glob as "<parent>/<leaf>", so a single "Robot/.*" sensor can't see the
 # feet. Each foot therefore gets its own sensor with its full path.
-ROBOT_BODY_PATH = "{ENV_REGEX_NS}/Robot/Geometry/base_link/body_link"
-LEFT_FOOT_PATH = f"{ROBOT_BODY_PATH}/left_hip/left_thigh/left_shin/left_foot"
-RIGHT_FOOT_PATH = f"{ROBOT_BODY_PATH}/right_hip/right_thigh/right_shin/right_foot"
+ROBOT_BODY_PATH = "{ENV_REGEX_NS}/Robot/Geometry/base_link/hips_y"
+LEFT_FOOT_PATH = f"{ROBOT_BODY_PATH}/left_hip_z/left_hip_x/left_thigh/left_shin/left_foot"
+RIGHT_FOOT_PATH = f"{ROBOT_BODY_PATH}/right_hip_z/right_hip_x/right_thigh/right_shin/right_foot"
 
 
 def foot_contact_sensor_preset(prim_path: str) -> PresetCfg:
@@ -182,7 +182,7 @@ class EventCfg:
         func=mdp.randomize_rigid_body_mass,
         mode="startup",
         params={
-            "asset_cfg": SceneEntityCfg("robot", body_names="body_link"),
+            "asset_cfg": SceneEntityCfg("robot", body_names="hips_y"),
             # Multiplicative ±25% log-uniform. Scale-invariant across robot sizes
             # (no per-robot kg overrides needed) with geometric mean 1.0 and
             # symmetric inverse perturbation (acceleration symmetric around nominal).
@@ -197,7 +197,7 @@ class EventCfg:
             func=mdp.randomize_rigid_body_com,
             mode="startup",
             params={
-                "asset_cfg": SceneEntityCfg("robot", body_names="body_link"),
+                "asset_cfg": SceneEntityCfg("robot", body_names="hips_y"),
                 "com_range": {"x": (-0.05, 0.05), "y": (-0.05, 0.05), "z": (-0.01, 0.01)},
             },
         ),
@@ -209,7 +209,7 @@ class EventCfg:
         func=mdp.apply_external_force_torque,
         mode="reset",
         params={
-            "asset_cfg": SceneEntityCfg("robot", body_names="body_link"),
+            "asset_cfg": SceneEntityCfg("robot", body_names="hips_y"),
             "force_range": (0.0, 0.0),
             "torque_range": (-0.0, 0.0),
         },
